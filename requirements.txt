@@ -1,4 +1,0 @@
-chromadb
-flask
-pypdf
-google-genai
