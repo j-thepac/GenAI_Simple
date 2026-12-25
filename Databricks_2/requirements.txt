@@ -3,3 +3,4 @@ databricks-sql-connector
 flask
 pypdf
 google-genai
+pyarrow

@@ -25,27 +25,26 @@ def setup():
         client.create_delta_sync_index(endpoint_name=ai_search, source_table_name=table, index_name=index, pipeline_type="TRIGGERED", primary_key="id", embedding_source_column="text", embedding_model_endpoint_name=model)
     except Exception:
         pass
-    vector_index = client.get_index(ai_search, index)
-    vector_index.sync()
-    vector_index.wait_until_ready(timeout=timedelta(minutes=10), wait_for_updates=True)
+    sync_index_table()
 
-def replace_source(source, rows):
-    cursor = db.cursor()
-    cursor.execute(f"DELETE FROM {table} WHERE source = ?", [source])
-    cursor.executemany(f"INSERT INTO {table} (id, text, source) VALUES (?, ?, ?)", rows)
+def sync_index_table():
     vector_index = client.get_index(ai_search, index)
+    vector_index.wait_until_ready(timeout=timedelta(minutes=5))
     vector_index.sync()
-    vector_index.wait_until_ready(timeout=timedelta(minutes=10), wait_for_updates=True)
+    vector_index.wait_until_ready(timeout=timedelta(minutes=5), wait_for_updates=True)
+
+def add(rows):
+    db.cursor().executemany(f"INSERT INTO {table} (id, text, source) VALUES (?, ?, ?)", rows)
+    sync_index_table()
 
 def source_exists(source):
     cursor = db.cursor()
-    cursor.execute(f"SELECT 1 FROM {table} WHERE source = ? LIMIT 1", [source])
+    cursor.execute(f"SELECT 1 FROM {table} WHERE source = ? LIMIT 1", (source,))
     return cursor.fetchone() is not None
 
 def search(query, top_k=3, source=None):
     args = {"query_text": query, "columns": ["id", "text", "source"], "num_results": top_k}
-    if source:
-        args["filters"] = {"source": source}
+    if source: args["filters"] = {"source": source}
     result = client.get_index(ai_search, index).similarity_search(**args)
     return result.get("result", {}).get("data_array", [])
 
